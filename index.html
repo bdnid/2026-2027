@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f766e">
+<title>ই-সেবা অনলাইন — ভোটার তালিকা সেবা</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+:root {
+  --primary: #0f766e;
+  --primary-dark: #115e59;
+  --primary-soft: #f0fdfa;
+  --accent: #e11d48;
+  --gold: #d97706;
+  --success: #059669;
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --text: #0f172a;
+  --text2: #475569;
+  --text3: #94a3b8;
+  --border: #e2e8f0;
+  --shadow: 0 12px 36px rgba(15,23,42,.07);
+  --grad: linear-gradient(135deg,#0f766e 0%,#0d9488 55%,#0284c7 100%);
+  --font: 'Hind Siliguri', system-ui, sans-serif;
+  --nav-h: 64px;
+  --bottom-h: 68px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font);
+  background:radial-gradient(circle at top right,#ccfbf1 0%,transparent 36%),radial-gradient(circle at top left,#e0f2fe 0%,transparent 35%),var(--bg);
+  color:var(--text);min-height:100vh;padding-bottom:calc(var(--bottom-h) + 22px);
+}
+body.has-notice{padding-top:calc(var(--nav-h) + 34px)}
+body:not(.has-notice){padding-top:var(--nav-h)}
+button,input,select,textarea{font-family:inherit;outline:none;border:none}
+button{cursor:pointer;background:none}
+a{text-decoration:none;color:inherit}
+.container{width:100%;max-width:1020px;margin:0 auto;padding:0 14px}
+
+/* Toast */
+.toast-wrap{position:fixed;top:14px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;background:#0f172a;color:#fff;padding:12px 16px;border-radius:14px;font-weight:700;font-size:.86rem;border-left:4px solid #2dd4bf;box-shadow:0 14px 30px rgba(15,23,42,.25);animation:toastIn .22s ease}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+/* Header */
+.app-header{position:fixed;top:0;left:0;right:0;height:var(--nav-h);background:rgba(255,255,255,.9);backdrop-filter:blur(16px);border-bottom:1px solid rgba(226,232,240,.8);z-index:100;display:flex;align-items:center}
+.app-header .inner{width:100%;max-width:1020px;margin:0 auto;padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.brand-logo{width:42px;height:42px;border-radius:14px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.1rem;box-shadow:0 8px 20px rgba(15,118,110,.25);overflow:hidden}
+.brand-logo img{width:100%;height:100%;object-fit:cover}
+.brand-name{font-size:1.12rem;font-weight:800;color:var(--text);line-height:1.1}
+.brand-tag{font-size:.7rem;color:var(--text2);font-weight:600}
+
+/* Notice */
+.notice-bar{position:fixed;top:var(--nav-h);left:0;right:0;z-index:99;background:#0f172a;color:#fef3c7;font-size:.8rem;font-weight:700;padding:7px 12px;overflow:hidden;white-space:nowrap}
+.notice-bar .marquee{display:inline-block;padding-left:100%;animation:marquee 22s linear infinite}
+@keyframes marquee{to{transform:translateX(-100%)}}
+
+#view{padding:16px 0 24px;min-height:65vh}
+
+/* Hero Banner */
+.hero{background:var(--grad);color:#fff;border-radius:24px;padding:24px 20px;margin-bottom:16px;box-shadow:0 18px 40px rgba(15,118,110,.22);position:relative;overflow:hidden}
+.hero::after{content:'\f024';font-family:'Font Awesome 6 Free';font-weight:900;position:absolute;right:-16px;bottom:-22px;font-size:7.5rem;opacity:.08;pointer-events:none}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:5px 12px;border-radius:50px;font-size:.76rem;font-weight:700;margin-bottom:10px}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.hero h1{font-size:1.45rem;font-weight:800;line-height:1.25}
+.hero p{font-size:.88rem;opacity:.92;margin-top:6px;max-width:600px}
+.price-pill{background:#fff;color:var(--primary-dark);padding:10px 18px;border-radius:16px;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.12)}
+.price-pill small{display:block;font-size:.68rem;font-weight:700;color:var(--text2)}
+.price-pill b{font-size:1.35rem;font-weight:800}
+
+.stats-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.stat-mini{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px;text-align:center}
+.stat-mini b{display:block;font-size:1rem;font-weight:800}
+.stat-mini span{font-size:.72rem;opacity:.9}
+
+/* Stepper */
+.stepper{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.step-item{background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px;display:flex;align-items:center;gap:8px;font-size:.78rem;font-weight:700;color:var(--text2)}
+.step-item.active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary-dark)}
+.step-num{width:24px;height:24px;border-radius:50%;background:var(--border);color:var(--text);display:grid;place-items:center;font-size:.74rem;font-weight:800;flex-shrink:0}
+.step-item.active .step-num{background:var(--primary);color:#fff}
+
+/* Cards & Forms */
+.page-card,.admin-card{background:#fff;border:1px solid var(--border);border-radius:22px;padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
+.card-title{font-size:1.05rem;font-weight:800;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card-title i{color:var(--primary)}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:5px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:12px;background:#f8fafc;color:var(--text);font-weight:600;transition:.18s}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{background:#fff;border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:640px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+.selection-preview{background:var(--primary-soft);border:1px dashed #5eead4;border-radius:14px;padding:10px 14px;font-size:.84rem;font-weight:700;color:var(--primary-dark);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+
+.pay-option{display:flex;align-items:center;gap:10px;border:1.5px solid var(--border);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;transition:.18s;background:#fff}
+.pay-option.selected{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 3px rgba(15,118,110,.1)}
+.pay-help{font-size:.75rem;color:var(--text2);font-weight:600}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 16px;border-radius:14px;font-weight:800;font-size:.9rem;transition:.15s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--grad);color:#fff;width:100%;box-shadow:0 10px 24px rgba(15,118,110,.26)}
+.btn-success{background:var(--success);color:#fff}
+.btn-danger{background:var(--accent);color:#fff}
+.btn-ghost{background:#f1f5f9;color:var(--text);border:1px solid var(--border)}
+.btn-sm{padding:6px 12px;font-size:.78rem;border-radius:10px}
+
+/* Features Grid */
+.features-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media(max-width:680px){.features-grid{grid-template-columns:repeat(2,1fr)}}
+.feat-box{background:#fff;border:1px solid var(--border);border-radius:18px;padding:14px 10px;text-align:center;box-shadow:var(--shadow)}
+.feat-box i{width:42px;height:42px;border-radius:12px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;margin:0 auto 8px;font-size:1.1rem}
+.feat-box b{display:block;font-size:.82rem;font-weight:800}
+.feat-box span{font-size:.7rem;color:var(--text2)}
+
+/* Badges & Admin */
+.badge-status{display:inline-block;padding:3px 10px;border-radius:50px;font-weight:800;font-size:.72rem}
+.badge-pending{background:#fef3c7;color:#92400e}
+.badge-confirmed{background:#d1fae5;color:#065f46}
+.badge-cancelled{background:#fee2e2;color:#991b1b}
+.admin-top{background:var(--grad);color:#fff;border-radius:20px;padding:16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.admin-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none;margin-bottom:12px}
+.admin-tabs::-webkit-scrollbar{display:none}
+.admin-tab{flex:0 0 auto;padding:8px 14px;border-radius:50px;background:#fff;border:1px solid var(--border);font-weight:800;font-size:.8rem;color:var(--text2);white-space:nowrap}
+.admin-tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.stat-grid,.monitor-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:640px){.stat-grid,.monitor-grid{grid-template-columns:repeat(4,1fr)}}
+.stat-box,.monitor-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center}
+.stat-box .value,.monitor-card .v{font-size:1.35rem;font-weight:800;color:var(--primary)}
+.visitor-row{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:8px}
+.visitor-row.live{border-color:#10b981}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:4px}
+.subadmin-card{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.role-pill{font-size:.7rem;font-weight:800;padding:3px 8px;border-radius:50px}
+.role-super{background:#dbeafe;color:#1e40af}
+.role-sub{background:#fef3c7;color:#92400e}
+
+/* Bottom Nav & FAB */
+.bottom-nav{position:fixed;bottom:10px;left:10px;right:10px;max-width:440px;margin:0 auto;height:60px;background:rgba(255,255,255,.95);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:20px;display:flex;justify-content:space-around;align-items:center;z-index:100;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--text2);font-size:.7rem;font-weight:800;padding:6px 14px;border-radius:14px}
+.nav-item.active{background:var(--primary-soft);color:var(--primary-dark)}
+.fab-support{position:fixed;bottom:calc(var(--bottom-h) + 18px);right:16px;width:52px;height:52px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-size:1.25rem;box-shadow:0 10px 26px rgba(15,118,110,.35);z-index:90}
+
+/* Modals */
+.modal-bg,.sheet-bg{position:fixed;inset:0;background:rgba(15,23,42,.52);backdrop-filter:blur(5px);z-index:200;display:none;align-items:center;justify-content:center;padding:12px}
+.sheet-bg{align-items:flex-end}
+.modal-bg.show,.sheet-bg.show{display:flex}
+.modal{background:#fff;width:100%;max-width:440px;border-radius:22px;padding:20px;max-height:90vh;overflow-y:auto}
+.sheet{background:#fff;width:100%;max-width:460px;border-radius:22px 22px 0 0;padding:20px 20px 28px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.social-link{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;font-weight:700}
+.site-footer{text-align:center;padding:16px 14px;color:var(--text3);font-size:.76rem;font-weight:700}
+</style>
+</head>
+<body>
+<div class="toast-wrap" id="toasts"></div>
+
+<header class="app-header">
+  <div class="inner">
+    <div class="brand" onclick="App.logoClick()">
+      <div class="brand-logo" id="brandLogo">ই</div>
+      <div>
+        <div class="brand-name" id="brandName">ই-সেবা অনলাইন</div>
+        <div class="brand-tag" id="brandTag">সমগ্র বাংলাদেশের ভোটার তালিকা সেবা</div>
+      </div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="App.go('track')"><i class="fas fa-search"></i> ট্র্যাক</button>
+  </div>
+</header>
+
+<div class="notice-bar" id="noticeBar" style="display:none"><div class="marquee" id="noticeText"></div></div>
+
+<main id="view" class="container"></main>
+
+<button class="fab-support" onclick="App.openSupport()" title="সাপোর্ট"><i class="fas fa-headset"></i></button>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-view="home" onclick="App.go('home')"><i class="fas fa-vote-yea"></i>ভোটার লিস্ট</button>
+  <button class="nav-item" data-view="track" onclick="App.go('track')"><i class="fas fa-truck"></i>ট্র্যাক</button>
+  <button class="nav-item" onclick="App.openSupport()"><i class="fas fa-headset"></i>সাপোর্ট</button>
+</nav>
+
+<footer class="site-footer" id="footerText">© 2026 ই-সেবা অনলাইন — সর্বস্বত্ব সংরক্ষিত।</footer>
+
+<!-- Support Sheet -->
+<div class="sheet-bg" id="supportSheet">
+  <div class="sheet">
+    <div class="modal-head"><h3>🎧 কাস্টমার সাপোর্ট</h3><i class="fas fa-times" style="cursor:pointer" onclick="App.closeModal('supportSheet')"></i></div>
+    <div id="supportLinks"></div>
+  </div>
+</div>
+
+<!-- Admin Login Modal -->
+<div class="modal-bg" id="loginModal">
+  <div class="modal">
+    <div id="setupBox" style="display:none">
+      <h3 style="text-align:center;color:var(--success);margin-bottom:8px">👑 প্রথম অ্যাডমিন সেটআপ</h3>
+      <div class="form-group"><label>ইউজারনেম</label><input id="initUser" placeholder="admin"></div>
+      <div class="form-group"><label>পাসওয়ার্ড</label><input id="initPass" type="password"></div>
+      <div class="form-group"><label>টেলিগ্রাম বট টোকেন</label><input id="initTgToken" placeholder="123456:ABC..."></div>
+      <div class="form-group"><label>টেলিগ্রাম চ্যাট আইডি</label><input id="initTgChat" placeholder="987654321"></div>
+      <button class="btn btn-success" style="width:100%" onclick="App.setupAdmin()">স্থায়ী অ্যাডমিন সেট করুন</button>
+    </div>
+    <div id="loginBox">
+      <h3 style="text-align:center;color:var(--primary);margin-bottom:12px">🔐 অ্যাডমিন লগইন</h3>
+      <div id="loginStep1">
+        <div class="form-group"><label>ইউজারনেম</label><input id="adminUser"></div>
+        <div class="form-group"><label>পাসওয়ার্ড</label><input id="adminPass" type="password"></div>
+        <button class="btn btn-primary" onclick="App.loginStep1()">লগইন যাচাই</button>
+      </div>
+      <div id="loginStep2" style="display:none">
+        <div style="background:var(--primary-soft);border:1px solid var(--primary);padding:10px;border-radius:12px;font-size:.82rem;color:var(--primary-dark);margin-bottom:12px;text-align:center;font-weight:700">
+          📲 টেলিগ্রামে ৬ ডিজিট OTP পাঠানো হয়েছে
+        </div>
+        <div class="form-group"><label>OTP কোড</label><input id="adminOtp" style="text-align:center;font-size:1.25rem;letter-spacing:4px;font-weight:800" maxlength="6" placeholder="000000"></div>
+        <button class="btn btn-success" style="width:100%" onclick="App.loginStep2()">কনফার্ম</button>
+      </div>
+    </div>
+    <button class="btn btn-ghost" style="width:100%;margin-top:8px" onclick="App.closeModal('loginModal')">বাতিল</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_FB = {
+  apiKey: "AIzaSyBSKGWco4wopur-nCB6u0HFpKHFr3BPzKc",
+  authDomain: "jibon-telecom-1c937.firebaseapp.com",
+  databaseURL: "https://jibon-telecom-1c937-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "jibon-telecom-1c937",
+  storageBucket: "jibon-telecom-1c937.firebasestorage.app",
+  messagingSenderId: "669868675107",
+  appId: "1:669868675107:web:1e732c8f6bbcd8faac2196"
+};
+
+let db = null;
+try { firebase.initializeApp(DEFAULT_FB); db = firebase.database(); } catch (e) {}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = String(s ?? '');
+  return d.innerHTML;
+}
+
+const BD_GEO = {
+  "রাজশাহী": {
+    "নওগাঁ": ["নওগাঁ সদর", "ধামইরহাট", "পত্নীতলা", "মহাদেবপুর", "বদলগাছী", "মান্দা", "নিয়ামতপুর", "আত্রাই", "রাণীনগর", "সাপাহার", "পোরশা"],
+    "রাজশাহী": ["বোয়ালিয়া", "মতিহার", "পবা", "গোদাগাড়ী", "তানোর", "বাগমারা", "চারঘাট", "বাঘা"],
+    "বগুড়া": ["বগুড়া সদর", "শেরপুর", "শাজাহানপুর", "শিবগঞ্জ", "কাহালু", "দুপচাঁচিয়া", "গাবতলী", "ধুনট"],
+    "নাটোর": ["নাটোর সদর", "সিংড়া", "বড়াইগ্রাম", "গুরুদাসপুর", "লালপুর", "বাগাতিপাড়া"],
+    "পাবনা": ["পাবনা সদর", "ঈশ্বরদী", "সাঁথিয়া", "সুজানগর", "বেড়া", "চাটমোহর"],
+    "সিরাজগঞ্জ": ["সিরাজগঞ্জ সদর", "উল্লাপাড়া", "শাহজাদপুর", "কাজিপুর", "বেলকুচি", "রায়গঞ্জ"],
+    "চাঁপাইনবাবগঞ্জ": ["চাঁপাইনবাবগঞ্জ সদর", "শিবগঞ্জ", "গোমস্তাপুর", "নাচোল", "ভোলাহাট"],
+    "জয়পুরহাট": ["জয়পুরহাট সদর", "আক্কেলপুর", "কালাই", "ক্ষেতলাল", "পাঁচবিবি"]
+  },
+  "ঢাকা": {
+    "ঢাকা": ["সাভার", "ধামরাই", "কেরানীগঞ্জ", "নবাবগঞ্জ", "দোহার", "মিরপুর", "উত্তরা", "তেজগাঁও", "ধানমন্ডি", "যাত্রাবাড়ী"],
+    "গাজীপুর": ["গাজীপুর সদর", "কালিয়াকৈর", "কাপাসিয়া", "শ্রীপুর", "কালীগঞ্জ"],
+    "নারায়ণগঞ্জ": ["নারায়ণগঞ্জ সদর", "রূপগঞ্জ", "সোনারগাঁও", "আড়াইহাজার", "বন্দর"],
+    "টাঙ্গাইল": ["টাঙ্গাইল সদর", "মির্জাপুর", "ঘাটাইল", "মধুপুর", "কালিহাতী", "সখিপুর"],
+    "নরসিংদী": ["নরসিংদী সদর", "পলাশ", "রায়পুরা", "বেলাবো", "মনোহরদী", "শিবপুর"],
+    "ফরিদপুর": ["ফরিদপুর সদর", "ভাঙ্গা", "মধুখালী", "বোয়ালমারী", "নগরকান্দা"],
+    "গোপালগঞ্জ": ["গোপালগঞ্জ সদর", "টুঙ্গিপাড়া", "কোটালীপাড়া", "মুকসুদপুর", "কাশিয়ানী"],
+    "মাদারীপুর": ["মাদারীপুর সদর", "শিবচর", "কালকিনি", "রাজৈর"],
+    "মানিকগঞ্জ": ["মানিকগঞ্জ সদর", "সিংগাইর", "শিবালয়", "ঘিওর", "সাটুরিয়া"],
+    "মুন্সীগঞ্জ": ["মুন্সীগঞ্জ সদর", "শ্রীনগর", "লৌহজং", "সিরাজদিখান", "গজারিয়া"],
+    "কিশোরগঞ্জ": ["কিশোরগঞ্জ সদর", "ভৈরব", "বাজিতপুর", "কুলিয়ারচর", "কটিয়াদী"],
+    "রাজবাড়ী": ["রাজবাড়ী সদর", "গোয়ালন্দ", "পাংশা", "বালিয়াকান্দি"],
+    "শরীয়তপুর": ["শরীয়তপুর সদর", "নড়িয়া", "জাজিরা", "ভেদরগঞ্জ"]
+  },
+  "চট্টগ্রাম": {
+    "চট্টগ্রাম": ["পটিয়া", "হাটহাজারী", "রাউজান", "রাঙ্গুনিয়া", "সীতাকুণ্ড", "মীরসরাই", "ফটিকছড়ি", "বোয়ালখালী", "সাতকানিয়া"],
+    "কক্সবাজার": ["কক্সবাজার সদর", "রামু", "উখিয়া", "টেকনাফ", "চকরিয়া", "মহেশখালী"],
+    "কুমিল্লা": ["কুমিল্লা সদর", "দাউদকান্দি", "চান্দিনা", "দেবিদ্বার", "মুরাদনগর", "লাকসাম", "চৌদ্দগ্রাম"],
+    "নোয়াখালী": ["নোয়াখালী সদর", "বেগমগঞ্জ", "চাটখিল", "সেনবাগ", "সোনাইমুড়ী", "হাতিয়া"],
+    "ফেনী": ["ফেনী সদর", "সোনাগাজী", "দাগনভূঞা", "ছাগলনাইয়া"],
+    "ব্রাহ্মণবাড়িয়া": ["ব্রাহ্মণবাড়িয়া সদর", "আশুগঞ্জ", "সরাইল", "নবীনগর", "কসবা"],
+    "চাঁদপুর": ["চাঁদপুর সদর", "হাজীগঞ্জ", "শাহরাস্তি", "কচুয়া", "ফরিদগঞ্জ"],
+    "লক্ষ্মীপুর": ["লক্ষ্মীপুর সদর", "রায়পুর", "রামগঞ্জ", "রামগতি"]
+  },
+  "খুলনা": {
+    "খুলনা": ["খুলনা সদর", "রূপসা", "ফুলতলা", "ডুমুরিয়া", "বটিয়াঘাটা", "পাইকগাছা"],
+    "যশোর": ["যশোর সদর", "ঝিকরগাছা", "শার্শা", "চৌগাছা", "মনিরামপুর", "কেশবপুর"],
+    "সাতক্ষীরা": ["সাতক্ষীরা সদর", "কালিগঞ্জ", "শ্যামনগর", "কলারোয়া", "তালা"],
+    "কুষ্টিয়া": ["কুষ্টিয়া সদর", "ভেড়ামারা", "মিরপুর", "দৌলতপুর", "কুমারখালী"]
+  },
+  "রংপুর": {
+    "রংপুর": ["রংপুর সদর", "মিঠাপুকুর", "পীরগঞ্জ", "বদরগঞ্জ", "কাউনিয়া", "গঙ্গাচড়া"],
+    "দিনাজপুর": ["দিনাজপুর সদর", "বিরামপুর", "ফুলবাড়ী", "পার্বতীপুর", "বীরগঞ্জ"],
+    "ঠাকুরগাঁও": ["ঠাকুরগাঁও সদর", "পীরগঞ্জ", "রাণীশংকৈল", "বালিয়াডাঙ্গী"],
+    "গাইবান্ধা": ["গাইবান্ধা সদর", "গোবিন্দগঞ্জ", "পলাশবাড়ী", "সুন্দরগঞ্জ"]
+  },
+  "সিলেট": {
+    "সিলেট": ["সিলেট সদর", "গোলাপগঞ্জ", "বিয়ানীবাজার", "জকিগঞ্জ", "দক্ষিণ সুরমা", "বিশ্বনাথ"],
+    "মৌলভীবাজার": ["মৌলভীবাজার সদর", "শ্রীমঙ্গল", "কমলগঞ্জ", "কুলাউড়া", "বড়লেখা"],
+    "হবিগঞ্জ": ["হবিগঞ্জ সদর", "মাধবপুর", "চুনারুঘাট", "নবীগঞ্জ"],
+    "সুনামগঞ্জ": ["সুনামগঞ্জ সদর", "ছাতক", "জগন্নাথপুর", "দিরাই"]
+  },
+  "বরিশাল": {
+    "বরিশাল": ["বরিশাল সদর", "বাকেরগঞ্জ", "বাবুগঞ্জ", "উজিরপুর", "গৌরনদী"],
+    "ভোলা": ["ভোলা সদর", "দৌলতখান", "লালমোহন", "চরফ্যাশন"],
+    "পটুয়াখালী": ["পটুয়াখালী সদর", "বাউফল", "গলাচিপা", "কলাপাড়া"]
+  },
+  "ময়মনসিংহ": {
+    "ময়মনসিংহ": ["ময়মনসিংহ সদর", "ভালুকা", "ত্রিশাল", "গফরগাঁও", "মুক্তাগাছা", "ফুলপুর"],
+    "জামালপুর": ["জামালপুর সদর", "সরিষাবাড়ী", "মেলান্দহ", "ইসলামপুর"],
+    "নেত্রকোণা": ["নেত্রকোণা সদর", "দুর্গাপুর", "কলমাকান্দা", "কেন্দুয়া"],
+    "শেরপুর": ["শেরপুর সদর", "নকলা", "নালিতাবাড়ী", "শ্রীবরদী"]
+  }
+};
+
+const App = {
+  state: {
+    orders: [], coupons: {}, systemAdmins: [], visitors: [],
+    paymentMethods: [
+      { id: 'bkash', name: 'bKash', number: '01700000000', instruction: 'Send Money (Personal) করুন', enabled: true },
+      { id: 'nagad', name: 'Nagad', number: '01800000000', instruction: 'Send Money (Personal) করুন', enabled: true },
+      { id: 'rocket', name: 'Rocket', number: '01900000000', instruction: 'Send Money (Personal) করুন', enabled: false }
+    ],
+    settings: {
+      storeName: 'ই-সেবা অনলাইন',
+      tagline: 'সমগ্র বাংলাদেশের ভোটার তালিকা সেবা',
+      serviceTitle: 'ভোটার লিস্ট (সম্পূর্ণ তালিকা)',
+      servicePrice: 50,
+      logoUrl: '',
+      noticeEnable: true,
+      noticeText: '🇧🇩 আমাদের কাছে পুরো বাংলাদেশের ভোটার লিস্টের তালিকা রয়েছে — বিভাগ, জেলা ও থানা সিলেক্ট করে এখনই অর্ডার করুন।',
+      whatsapp: '8801516577930',
+      telegramLink: 'https://t.me/digital_solutionbd',
+      facebookPage: '',
+      maintenanceMode: false
+    },
+    view: 'home', selectedDiv: '', selectedDist: '', selectedUpa: '',
+    discount: 0, lastOrderId: '', trackQuery: '',
+    isAdmin: false, adminRole: '', adminUser: '', adminTab: 'dashboard',
+    orderFilter: 'pending', otpMap: {}, logoClicks: 0, logoTimer: null, visitorStarted: false
+  },
+
+  init() {
+    this.restoreSession();
+    this.applySettings();
+    this.sync();
+    this.startVisitorMonitor();
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); this.openLogin(); }
+      if (e.key === 'Escape') document.querySelectorAll('.modal-bg.show,.sheet-bg.show').forEach(m => m.classList.remove('show'));
+    });
+    ['supportSheet','loginModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', e => { if (e.target.id === id) this.closeModal(id); });
+    });
+  },
+
+  sync() {
+    if (!db) { this.render(); return; }
+    const mapList = snap => { const v = snap.val(); return v ? Object.keys(v).map(k => ({ id: k, ...v[k] })) : []; };
+    db.ref('esheba_settings').on('value', s => { if (s.val()) this.state.settings = { ...this.state.settings, ...s.val() }; this.applySettings(); this.render(); });
+    db.ref('esheba_payments').on('value', s => { if (Array.isArray(s.val())) this.state.paymentMethods = s.val(); if (this.state.view === 'home') this.render(); });
+    db.ref('esheba_coupons').on('value', s => { this.state.coupons = s.val() || {}; });
+    db.ref('esheba_orders').on('value', s => { this.state.orders = mapList(s).reverse(); if (['admin','track'].includes(this.state.view)) this.render(); });
+    db.ref('esheba_admins').on('value', s => { this.state.systemAdmins = mapList(s); this.verifySessionAdmin(); });
+    db.ref('esheba_visitors').limitToLast(150).on('value', s => { this.state.visitors = mapList(s).sort((a,b)=>new Date(b.lastActive||0)-new Date(a.lastActive||0)); if (this.state.view==='admin' && this.state.adminTab==='monitor') this.render(); });
+  },
+
+  applySettings() {
+    const s = this.state.settings;
+    document.title = `${s.storeName} — ভোটার তালিকা সেবা`;
+    document.getElementById('brandName').textContent = s.storeName;
+    document.getElementById('brandTag').textContent = s.tagline;
+    document.getElementById('footerText').textContent = `© ${new Date().getFullYear()} ${s.storeName} — সর্বস্বত্ব সংরক্ষিত।`;
+    const logo = document.getElementById('brandLogo');
+    logo.innerHTML = s.logoUrl ? `<img src="${esc(s.logoUrl)}" alt="">` : (s.storeName || 'ই').slice(0,1);
+    const bar = document.getElementById('noticeBar');
+    if (s.noticeEnable !== false && s.noticeText) {
+      bar.style.display = 'block';
+      document.getElementById('noticeText').textContent = s.noticeText;
+      document.body.classList.add('has-notice');
+    } else {
+      bar.style.display = 'none';
+      document.body.classList.remove('has-notice');
+    }
+  },
+
+  go(view) { this.state.view = view; window.scrollTo({ top: 0, behavior: 'smooth' }); this.render(); },
+
+  render() {
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === this.state.view));
+    const el = document.getElementById('view');
+    if (this.state.settings.maintenanceMode && !this.state.isAdmin) {
+      el.innerHTML = `<div class="page-card" style="text-align:center;padding:60px 20px"><h2>🛠️ সাইট সাময়িক বন্ধ</h2></div>`;
+      return;
+    }
+    if (this.state.view === 'home') this.renderHome(el);
+    else if (this.state.view === 'track') this.renderTrack(el);
+    else if (this.state.view === 'success') this.renderSuccess(el);
+    else if (this.state.view === 'admin') this.renderAdmin(el);
+  },
+
+  renderHome(el) {
+    const s = this.state.settings;
+    const methods = (this.state.paymentMethods || []).filter(m => m.enabled !== false);
+    const price = Number(s.servicePrice || 50);
+    const total = Math.max(0, price - this.state.discount);
+
+    const divs = Object.keys(BD_GEO);
+    const dists = this.state.selectedDiv ? Object.keys(BD_GEO[this.state.selectedDiv] || {}) : [];
+    const upas = (this.state.selectedDiv && this.state.selectedDist) ? (BD_GEO[this.state.selectedDiv][this.state.selectedDist] || []) : [];
+
+    const areaDone = !!(this.state.selectedDiv && this.state.selectedDist && this.state.selectedUpa);
+
+    el.innerHTML = `
+      <section class="hero">
+        <div class="hero-badge"><i class="fas fa-check-circle"></i> ৬৪ জেলা ও ৪৯৫+ থানা/উপজেলা কভারেজ</div>
+        <div class="hero-top">
+          <div>
+            <h1>${esc(s.serviceTitle || 'ভোটার লিস্ট (সম্পূর্ণ তালিকা)')}</h1>
+            <p>পুরো বাংলাদেশের ভোটার লিস্টের তালিকা আমাদের কাছে সংরক্ষিত আছে। নিচে আপনার বিভাগ, জেলা ও থানা নির্বাচন করে বিকাশ/নগদে পেমেন্ট সম্পন্ন করুন।</p>
+          </div>
+          <div class="price-pill"><small>নির্ধারিত ফি</small><b>৳${price.toLocaleString()}</b></div>
+        </div>
+        <div class="stats-strip">
+          <div class="stat-mini"><b>৮টি</b><span>বিভাগ</span></div>
+          <div class="stat-mini"><b>৬৪টি</b><span>জেলা</span></div>
+          <div class="stat-mini"><b>দ্রুত</b><span>ডেলিভারি</span></div>
+        </div>
+      </section>
+
+      <div class="stepper">
+        <div class="step-item active"><span class="step-num">১</span> এলাকা নির্বাচন</div>
+        <div class="step-item ${areaDone?'active':''}"><span class="step-num">২</span> বিকাশ পেমেন্ট</div>
+        <div class="step-item"><span class="step-num">৩</span> ট্র্যাক ও ডেলিভারি</div>
+      </div>
+
+      <div class="page-card">
+        <div class="card-title"><i class="fas fa-map-marked-alt"></i> ১. ভোটার এলাকার তথ্য নির্বাচন করুন</div>
+        <div class="grid-3">
+          <div class="form-group">
+            <label>বিভাগ *</label>
+            <select onchange="App.state.selectedDiv=this.value;App.state.selectedDist='';App.state.selectedUpa='';App.render()">
+              <option value="">বিভাগ দিন</option>
+              ${divs.map(d=>`<option value="${esc(d)}" ${this.state.selectedDiv===d?'selected':''}>${esc(d)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>জেলা *</label>
+            <select ${!dists.length?'disabled':''} onchange="App.state.selectedDist=this.value;App.state.selectedUpa='';App.render()">
+              <option value="">${dists.length?'জেলা দিন':'আগে বিভাগ দিন'}</option>
+              ${dists.map(d=>`<option value="${esc(d)}" ${this.state.selectedDist===d?'selected':''}>${esc(d)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>থানা / উপজেলা *</label>
+            <select ${!upas.length?'disabled':''} onchange="App.state.selectedUpa=this.value;App.render()">
+              <option value="">${upas.length?'থানা/উপজেলা দিন':'আগে জেলা দিন'}</option>
+              ${upas.map(u=>`<option value="${esc(u)}" ${this.state.selectedUpa===u?'selected':''}>${esc(u)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="selection-preview">
+          <span><i class="fas fa-location-dot"></i> নির্বাচিত এলাকা: <b>${esc(this.state.selectedDiv||'—')}</b> → <b>${esc(this.state.selectedDist||'—')}</b> → <b>${esc(this.state.selectedUpa||'—')}</b></span>
+          <span>ফি: <b>৳${total.toLocaleString()}</b></span>
+        </div>
+        <div class="form-group" style="margin-top:12px">
+          <label>ওয়ার্ড নং / ইউনিয়ন / পৌরসভা / ভোটার এলাকা *</label>
+          <input id="o-note" placeholder="যেমন: ওয়ার্ড নং-০২, মৌজা বা কেন্দ্রের নাম">
+        </div>
+      </div>
+
+      <div class="page-card">
+        <div class="card-title"><i class="fas fa-mobile-screen-button"></i> ২. পেমেন্ট ও যোগাযোগের তথ্য</div>
+        <div class="grid-2">
+          <div class="form-group"><label>আপনার নাম *</label><input id="o-name" placeholder="পূর্ণ নাম"></div>
+          <div class="form-group"><label>মোবাইল নম্বর *</label><input id="o-phone" type="tel" placeholder="01XXXXXXXXX"></div>
+        </div>
+
+        <div class="form-group">
+          <label>পেমেন্ট মেথড নির্বাচন করুন</label>
+          ${methods.map((m,i)=>`
+            <label class="pay-option ${i===0?'selected':''}" onclick="this.parentElement.querySelectorAll('.pay-option').forEach(x=>x.classList.remove('selected'));this.classList.add('selected')">
+              <input type="radio" name="payMethod" value="${esc(m.id)}" ${i===0?'checked':''}>
+              <div style="flex:1">
+                <strong>${esc(m.name)} — <span style="color:var(--primary)">${esc(m.number||'')}</span></strong>
+                <div class="pay-help">${esc(m.instruction||'')}</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="event.preventDefault();event.stopPropagation();App.copyText('${esc(m.number||'')}')">কপি</button>
+            </label>`).join('')}
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group"><label>যে নম্বর থেকে টাকা পাঠিয়েছেন *</label><input id="o-sender" type="tel" placeholder="01XXXXXXXXX"></div>
+          <div class="form-group"><label>Transaction ID (TrxID) *</label><input id="o-trx" placeholder="BL58XYZ90" style="text-transform:uppercase"></div>
+        </div>
+
+        <div class="form-group">
+          <label>কুপন কোড (ঐচ্ছিক)</label>
+          <div style="display:flex;gap:8px">
+            <input id="o-coupon" placeholder="কুপন কোড" style="flex:1">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.applyCoupon()">অ্যাপ্লাই</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="App.placeOrder()">
+          <i class="fas fa-paper-plane"></i> অর্ডার নিশ্চিত করুন (৳${total.toLocaleString()})
+        </button>
+      </div>
+
+      <section class="features-grid">
+        <div class="feat-box"><i class="fas fa-map"></i><b>সারা দেশ</b><span>৮ বিভাগ ও ৬৪ জেলা</span></div>
+        <div class="feat-box"><i class="fas fa-bolt"></i><b>দ্রুত ডেলিভারি</b><span>পেমেন্ট যাচাইয়ের পর</span></div>
+        <div class="feat-box"><i class="fas fa-shield-halved"></i><b>নিরাপদ</b><span>তথ্য গোপনীয়তা</span></div>
+        <div class="feat-box"><i class="fas fa-headset"></i><b>সরাসরি সাপোর্ট</b><span>টেলিগ্রাম ও WhatsApp</span></div>
+      </section>
+    `;
+  },
+
+  copyText(t){ if(t) navigator.clipboard.writeText(t).then(()=>this.toast('কপি হয়েছে: '+t)); },
+
+  applyCoupon(){
+    const code = (document.getElementById('o-coupon')?.value||'').trim().toUpperCase();
+    const cp = this.state.coupons[code];
+    if(!cp){ this.state.discount=0; this.toast('অবৈধ কুপন'); this.render(); return; }
+    const price = Number(this.state.settings.servicePrice||50);
+    this.state.discount = cp.type==='percent' ? Math.round(price*(Number(cp.discount)/100)) : Number(cp.discount)||0;
+    this.toast(`৳${this.state.discount} ছাড় যুক্ত হয়েছে`);
+    this.render();
+  },
+
+  placeOrder(){
+    const division = this.state.selectedDiv, district = this.state.selectedDist, upazila = this.state.selectedUpa;
+    const note = (document.getElementById('o-note')?.value||'').trim();
+    const name = (document.getElementById('o-name')?.value||'').trim();
+    const phone = (document.getElementById('o-phone')?.value||'').trim();
+    const sender = (document.getElementById('o-sender')?.value||'').trim();
+    const trxId = (document.getElementById('o-trx')?.value||'').trim().toUpperCase();
+    const payment = document.querySelector('input[name="payMethod"]:checked')?.value || 'bkash';
+    if(!division||!district||!upazila) return this.toast('বিভাগ, জেলা ও থানা নির্বাচন করুন');
+    if(!note||!name||!phone||!sender||!trxId) return this.toast('সব প্রয়োজনীয় তথ্য পূরণ করুন');
+    if(!db) return this.toast('ডেটাবেস সংযোগ নেই');
+
+    const total = Math.max(0, Number(this.state.settings.servicePrice||50)-this.state.discount);
+    const ref = db.ref('esheba_orders').push();
+    const order = { id: ref.key, service: this.state.settings.serviceTitle, name, phone, division, district, upazila, note, payment, sender, trxId, total, status:'Pending', createdAt:new Date().toISOString() };
+    ref.set(order).then(()=>{ this.notifyAdmins(order); this.state.lastOrderId=order.id; this.state.discount=0; this.go('success'); });
+  },
+
+  renderSuccess(el){
+    el.innerHTML=`<div class="page-card" style="text-align:center;padding:42px 20px">
+      <div style="font-size:3rem">✅</div>
+      <h2 style="font-weight:800;color:var(--success);margin:8px 0">অর্ডার সফলভাবে জমা হয়েছে!</h2>
+      <p style="color:var(--text2)">অর্ডার আইডি: <b>#${String(this.state.lastOrderId).slice(-6)}</b></p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
+        <button class="btn btn-primary" style="width:auto" onclick="App.go('track')">ট্র্যাক করুন</button>
+        <button class="btn btn-ghost" onclick="App.go('home')">নতুন অর্ডার</button>
+      </div>
+    </div>`;
+  },
+
+  renderTrack(el){
+    const q = this.state.trackQuery;
+    const matched = q ? this.state.orders.filter(o => String(o.phone||'').includes(q) || String(o.id||'').toLowerCase().includes(q.toLowerCase()) || String(o.trxId||'').toLowerCase().includes(q.toLowerCase())) : [];
+    el.innerHTML=`<div class="page-card"><div class="card-title"><i class="fas fa-search"></i> অর্ডার ট্র্যাকিং</div>
+      <div style="display:flex;gap:8px"><input id="trackInput" value="${esc(q)}" placeholder="মোবাইল / TrxID / অর্ডার আইডি" style="flex:1;padding:11px;border:1.5px solid var(--border);border-radius:12px"><button class="btn btn-primary" style="width:auto" onclick="App.state.trackQuery=document.getElementById('trackInput').value.trim();App.render()">খুঁজুন</button></div>
+    </div>` + (q ? matched.map(o=>`<div class="page-card"><div style="display:flex;justify-content:space-between"><b>#${String(o.id).slice(-6)}</b><span class="badge-status badge-${(o.status||'pending').toLowerCase()}">${esc(o.status)}</span></div><p style="font-size:.84rem;color:var(--text2);margin-top:6px">📍 ${esc(o.division)} → ${esc(o.district)} → ${esc(o.upazila)} (${esc(o.note)})<br>💳 ${esc(o.payment)} · TrxID: <b>${esc(o.trxId)}</b> · ৳${o.total}</p></div>`).join('') || `<div class="page-card" style="text-align:center;color:var(--text3)">কোনো তথ্য পাওয়া যায়নি</div>` : '');
+  },
+
+  openSupport(){
+    const s = this.state.settings, links = [];
+    if(s.whatsapp) links.push(`<a class="social-link" href="https://wa.me/${esc(s.whatsapp)}" target="_blank"><i class="fab fa-whatsapp" style="color:#25d366;font-size:1.3rem"></i> WhatsApp</a>`);
+    if(s.telegramLink) links.push(`<a class="social-link" href="${esc(s.telegramLink)}" target="_blank"><i class="fab fa-telegram" style="color:#0088cc;font-size:1.3rem"></i> Telegram</a>`);
+    if(s.facebookPage) links.push(`<a class="social-link" href="${esc(s.facebookPage)}" target="_blank"><i class="fab fa-facebook" style="color:#1877f2;font-size:1.3rem"></i> Facebook</a>`);
+    document.getElementById('supportLinks').innerHTML = links.join('') || '<p>লিংক নেই</p>';
+    document.getElementById('supportSheet').classList.add('show');
+  },
+  closeModal(id){ document.getElementById(id)?.classList.remove('show'); },
+
+  logoClick(){ this.state.logoClicks++; clearTimeout(this.state.logoTimer); if(this.state.logoClicks>=5){this.state.logoClicks=0;this.openLogin();return;} this.state.logoTimer=setTimeout(()=>this.state.logoClicks=0,2000); },
+  openLogin(){ if(this.state.isAdmin) return this.go('admin'); const hasMain=this.state.systemAdmins.some(a=>a.role==='super_admin'); document.getElementById('setupBox').style.display=hasMain?'none':'block'; document.getElementById('loginBox').style.display=hasMain?'block':'none'; document.getElementById('loginStep1').style.display='block'; document.getElementById('loginStep2').style.display='none'; document.getElementById('loginModal').classList.add('show'); },
+  setupAdmin(){ const u=initUser.value.trim(),p=initPass.value.trim(),t=initTgToken.value.trim(),c=initTgChat.value.trim(); if(!u||!p||!t||!c) return this.toast('সব ফিল্ড দিন'); db.ref('esheba_admins').push({username:u,password:p,role:'super_admin',tgToken:t,tgChatId:c,status:'active'}).then(()=>{this.toast('সেট হয়েছে');setupBox.style.display='none';loginBox.style.display='block';}); },
+  loginStep1(){ const u=adminUser.value.trim(),p=adminPass.value.trim(); const adm=this.state.systemAdmins.find(a=>a.username===u&&a.password===p); if(!adm||adm.status==='blocked') return this.toast('ভুল তথ্য বা ব্লকড'); this.state.adminRole=adm.role; this.state.adminUser=adm.username; const otp=String(Math.floor(100000+Math.random()*900000)); this.state.otpMap[u]=otp; if(adm.tgToken&&adm.tgChatId) fetch(`https://api.telegram.org/bot${adm.tgToken}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:adm.tgChatId,text:`🔐 Admin OTP: \`${otp}\``,parse_mode:'Markdown'})}).catch(()=>{}); loginStep1.style.display='none'; loginStep2.style.display='block'; this.toast('OTP পাঠানো হয়েছে'); },
+  loginStep2(){ const u=adminUser.value.trim(); if(adminOtp.value.trim()!==this.state.otpMap[u]) return this.toast('OTP ভুল'); this.state.isAdmin=true; localStorage.setItem('esheba_admin_sess',JSON.stringify({isAdmin:true,adminRole:this.state.adminRole,adminUser:this.state.adminUser,savedAt:Date.now()})); this.closeModal('loginModal'); this.go('admin'); },
+  restoreSession(){ try{const s=JSON.parse(localStorage.getItem('esheba_admin_sess')||'null');if(s&&s.isAdmin&&Date.now()-s.savedAt<7*24*3600*1000){this.state.isAdmin=true;this.state.adminRole=s.adminRole;this.state.adminUser=s.adminUser;}}catch{} },
+  verifySessionAdmin(){ if(!this.state.isAdmin||!this.state.systemAdmins.length)return; const a=this.state.systemAdmins.find(x=>x.username===this.state.adminUser); if(!a||a.status==='blocked')this.logout(); },
+  logout(){ this.state.isAdmin=false; localStorage.removeItem('esheba_admin_sess'); this.go('home'); },
+  notifyAdmins(o){ const msg=`🇧🇩 *নতুন ভোটার লিস্ট অর্ডার*\n#${String(o.id).slice(-6)}\n👤 ${o.name} (${o.phone})\n📍 ${o.division} → ${o.district} → ${o.upazila}\n📝 ${o.note}\n💳 ${o.payment} | Sender: ${o.sender}\n🔢 TrxID: \`${o.trxId}\`\n💰 ৳${o.total}`; this.state.systemAdmins.filter(a=>a.status==='active'&&a.tgToken&&a.tgChatId).forEach(a=>fetch(`https://api.telegram.org/bot${a.tgToken}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:a.tgChatId,text:msg,parse_mode:'Markdown'})}).catch(()=>{})); },
+  isSuper(){ return this.state.adminRole==='super_admin'; },
+
+  renderAdmin(el){
+    if(!this.state.isAdmin) return this.openLogin();
+    const orders=this.state.orders, confirmed=orders.filter(o=>o.status==='Confirmed'), sales=confirmed.reduce((s,o)=>s+Number(o.total||0),0);
+    el.innerHTML=`<div class="admin-top"><div><b>${esc(this.state.settings.storeName)} Admin</b><div style="font-size:.76rem">${esc(this.state.adminUser)}</div></div><button class="btn btn-ghost btn-sm" onclick="App.logout()">লগআউট</button></div>
+      <div class="admin-tabs">${['dashboard:📊 ড্যাশবোর্ড','orders:🛒 অর্ডার','monitor:📡 মনিটর','payments:💳 পেমেন্ট','coupons:🎟️ কুপন','subadmins:👥 সাব-অ্যাডমিন','settings:⚙️ সেটিংস'].map(t=>{const[id,lbl]=t.split(':');if(!this.isSuper()&&!['dashboard','orders','monitor'].includes(id))return'';return`<button class="admin-tab ${this.state.adminTab===id?'active':''}" onclick="App.state.adminTab='${id}';App.render()">${lbl}</button>`;}).join('')}</div>
+      <div>${this.adminBody(this.state.adminTab,{orders,confirmed,sales})}</div>`;
+  },
+
+  adminBody(tab,{orders,confirmed,sales}){
+    if(tab==='dashboard') return `<div class="stat-grid"><div class="stat-box"><div class="value">${orders.length}</div><div>মোট অর্ডার</div></div><div class="stat-box"><div class="value">${confirmed.length}</div><div>কনফার্মড</div></div><div class="stat-box"><div class="value">৳${sales.toLocaleString()}</div><div>বিক্রয়</div></div><div class="stat-box"><div class="value">${this.state.visitors.length}</div><div>ভিজিটর</div></div></div>`;
+    if(tab==='orders'){
+      const f=this.state.orderFilter, list=orders.filter(o=>(f==='pending'&&(o.status==='Pending'||!o.status))||(f==='confirmed'&&o.status==='Confirmed')||(f==='cancelled'&&o.status==='Cancelled'));
+      return `<div class="admin-card"><div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-sm ${f==='pending'?'btn-primary':'btn-ghost'}" onclick="App.state.orderFilter='pending';App.render()">পেন্ডিং</button><button class="btn btn-sm ${f==='confirmed'?'btn-primary':'btn-ghost'}" onclick="App.state.orderFilter='confirmed';App.render()">কনফার্মড</button><button class="btn btn-sm ${f==='cancelled'?'btn-primary':'btn-ghost'}" onclick="App.state.orderFilter='cancelled';App.render()">বাতিল</button></div>${list.map(o=>`<div class="visitor-row"><b>#${String(o.id).slice(-6)} · ${esc(o.name)}</b> (${esc(o.phone)})<br><small>📍 ${esc(o.division)} → ${esc(o.district)} → ${esc(o.upazila)} (${esc(o.note)}) · 💳 ${esc(o.payment)} · TrxID: ${esc(o.trxId)} · ৳${o.total}</small><div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-success btn-sm" onclick="db.ref('esheba_orders/${o.id}').update({status:'Confirmed'})">কনফার্ম</button><button class="btn btn-danger btn-sm" onclick="db.ref('esheba_orders/${o.id}').update({status:'Cancelled'})">বাতিল</button><button class="btn btn-ghost btn-sm" onclick="App.printInvoice('${o.id}')">প্রিন্ট</button></div></div>`).join('')||'<p>নেই</p>'}</div>`;
+    }
+    if(tab==='monitor'){
+      const now=Date.now(),LIVE=5*60*1000,live=this.state.visitors.filter(v=>v.lastActive&&(now-new Date(v.lastActive).getTime())<=LIVE);
+      return `<div class="admin-card"><div class="monitor-grid"><div class="monitor-card"><div class="v">${this.state.visitors.length}</div><div>মোট</div></div><div class="monitor-card"><div class="v">${live.length}</div><div>Active</div></div></div>${this.state.visitors.slice(0,40).map(v=>`<div class="visitor-row ${v.lastActive&&(now-new Date(v.lastActive).getTime())<=LIVE?'live':''}">${esc(v.visitorId)} · ${esc(v.device)} · ${esc(v.browser)}</div>`).join('')}</div>`;
+    }
+    if(tab==='payments'&&this.isSuper()) return `<div class="admin-card">${this.state.paymentMethods.map((m,i)=>`<div class="visitor-row"><div style="display:flex;justify-content:space-between"><b>${esc(m.name)}</b><label><input type="checkbox" id="pm-en-${i}" ${m.enabled?'checked':''}> চালু</label></div><div class="grid-2" style="margin-top:6px"><input id="pm-num-${i}" value="${esc(m.number)}"><input id="pm-ins-${i}" value="${esc(m.instruction)}"></div></div>`).join('')}<button class="btn btn-primary" onclick="App.savePayments()">সেভ</button></div>`;
+    if(tab==='coupons'&&this.isSuper()) return `<div class="admin-card"><div class="grid-3"><input id="cp-code" placeholder="CODE"><input id="cp-val" type="number" placeholder="ছাড়"><select id="cp-type"><option value="flat">৳</option><option value="percent">%</option></select></div><button class="btn btn-primary" style="margin:10px 0" onclick="App.addCoupon()">যোগ</button>${Object.keys(this.state.coupons).map(k=>`<div class="subadmin-card"><b>${esc(k)}</b><button class="btn btn-danger btn-sm" onclick="db.ref('esheba_coupons/${k}').remove()">মুছুন</button></div>`).join('')}</div>`;
+    if(tab==='subadmins'&&this.isSuper()) return `<div class="admin-card"><div class="grid-2"><input id="sa-u" placeholder="ইউজার"><input id="sa-p" placeholder="পাসওয়ার্ড"><input id="sa-t" placeholder="Bot Token"><input id="sa-c" placeholder="Chat ID"></div><button class="btn btn-primary" style="margin:10px 0" onclick="App.addSubAdmin()">যোগ</button>${this.state.systemAdmins.map(a=>`<div class="subadmin-card"><b>${esc(a.username)}</b> <span class="role-pill ${a.role==='super_admin'?'role-super':'role-sub'}">${a.role}</span>${a.role!=='super_admin'?`<button class="btn btn-danger btn-sm" onclick="db.ref('esheba_admins/${a.id}').remove()">মুছুন</button>`:''}</div>`).join('')}</div>`;
+    if(tab==='settings'&&this.isSuper()){const s=this.state.settings;return `<div class="admin-card"><div class="grid-2"><div class="form-group"><label>স্টোর নাম</label><input id="s-name" value="${esc(s.storeName)}"></div><div class="form-group"><label>সার্ভিস নাম</label><input id="s-title" value="${esc(s.serviceTitle)}"></div><div class="form-group"><label>ফি (৳)</label><input id="s-price" type="number" value="${s.servicePrice}"></div><div class="form-group"><label>WhatsApp</label><input id="s-wa" value="${esc(s.whatsapp)}"></div><div class="form-group"><label>Telegram</label><input id="s-tg" value="${esc(s.telegramLink)}"></div><div class="form-group"><label>Logo URL</label><input id="s-logo" value="${esc(s.logoUrl)}"></div></div><div class="form-group"><label>নোটিশ</label><input id="s-notice" value="${esc(s.noticeText)}"></div><button class="btn btn-primary" onclick="App.saveSettings()">সেভ</button></div>`;}
+    return '';
+  },
+
+  savePayments(){ db.ref('esheba_payments').set(this.state.paymentMethods.map((m,i)=>({...m,enabled:document.getElementById(`pm-en-${i}`).checked,number:document.getElementById(`pm-num-${i}`).value.trim(),instruction:document.getElementById(`pm-ins-${i}`).value.trim()}))).then(()=>this.toast('সেভ হয়েছে')); },
+  addCoupon(){ const c=cp-code.value.trim().toUpperCase(),d=Number(cp-val.value); if(c&&d) db.ref(`esheba_coupons/${c}`).set({discount:d,type:cp-type.value}).then(()=>this.toast('কুপন সেভ')); },
+  addSubAdmin(){ if(sa-u.value.trim()&&sa-p.value.trim()) db.ref('esheba_admins').push({username:sa-u.value.trim(),password:sa-p.value.trim(),role:'sub_admin',tgToken:sa-t.value.trim(),tgChatId:sa-c.value.trim(),status:'active'}).then(()=>this.toast('যোগ হয়েছে')); },
+  saveSettings(){ db.ref('esheba_settings').update({storeName:document.getElementById('s-name').value.trim(),serviceTitle:document.getElementById('s-title').value.trim(),servicePrice:Number(document.getElementById('s-price').value)||50,whatsapp:document.getElementById('s-wa').value.trim(),telegramLink:document.getElementById('s-tg').value.trim(),logoUrl:document.getElementById('s-logo').value.trim(),noticeText:document.getElementById('s-notice').value.trim()}).then(()=>this.toast('সেভ হয়েছে')); },
+  printInvoice(id){ const o=this.state.orders.find(x=>x.id===id); if(!o)return; const w=window.open('','','width=640,height=520'); w.document.write(`<h2>${esc(this.state.settings.storeName)}</h2><p>অর্ডার #${String(o.id).slice(-6)}<br>নাম: ${esc(o.name)} (${esc(o.phone)})<br>এলাকা: ${esc(o.division)} → ${esc(o.district)} → ${esc(o.upazila)} (${esc(o.note)})<br>TrxID: ${esc(o.trxId)} · <b>৳${o.total}</b></p><script>window.print()<\/script>`); w.document.close(); },
+
+  startVisitorMonitor(){ if(!db||this.state.visitorStarted)return; this.state.visitorStarted=true; let vid=localStorage.getItem('esheba_vid'); if(!vid){vid='V-'+Math.random().toString(36).slice(2,8).toUpperCase();localStorage.setItem('esheba_vid',vid);} const ua=navigator.userAgent||''; const device=/mobile|android|iphone/i.test(ua)?'Mobile':'Desktop'; const browser=/chrome/i.test(ua)?'Chrome':(/firefox/i.test(ua)?'Firefox':'Other'); db.ref('esheba_visitors/'+vid).update({visitorId:vid,device,browser,lastActive:new Date().toISOString()}).catch(()=>{}); setInterval(()=>db.ref('esheba_visitors/'+vid).update({lastActive:new Date().toISOString()}).catch(()=>{}),45000); },
+  toast(msg){ const t=document.createElement('div');t.className='toast';t.textContent=msg;document.getElementById('toasts').appendChild(t);setTimeout(()=>t.remove(),2800); }
+};
+document.addEventListener('DOMContentLoaded',()=>App.init());
+</script>
+</body>
+</html>
