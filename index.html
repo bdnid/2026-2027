@@ -396,7 +396,7 @@
       border-color: var(--brand);
     }
 
-    /* Notice & Messages */
+    /* Notice & Messages + Progress */
     .notice {
       margin-top: 18px;
       background: var(--surface);
@@ -411,8 +411,8 @@
     .notice strong { display: block; color: var(--brand-dark); font-size: 17px; margin-bottom: 6px; }
     .upload-msg {
       margin-top: 14px;
-      padding: 10px 14px;
-      border-radius: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
       font-size: 13px;
       border: 1px solid #b7dec9;
       background: #eef8f2;
@@ -423,6 +423,42 @@
       border-color: #f0c4c4;
       background: #fef2f2;
       color: var(--danger);
+    }
+    .sync-progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+    .sync-percent-badge {
+      background: var(--brand);
+      color: #fff;
+      padding: 2px 9px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .sync-bar-track {
+      width: 100%;
+      height: 9px;
+      background: #d9ece3;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .sync-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #005c43, #10b981);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+    .sync-subtext {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
     }
 
     /* Search Engine Loader Styles */
@@ -1103,7 +1139,7 @@
       };
     }
 
-    // IndexedDB persistence (same DB_NAME so existing data stays intact)
+    // IndexedDB persistence
     const DB_NAME = 'ec_offline_html_v4_fresh';
     function openDb() {
       return new Promise((res, rej) => {
@@ -1152,7 +1188,6 @@
     let docs = [], voters = [], lastMatches = [], currentSlipText = '', searchTimer = null;
     const el = (id) => document.getElementById(id);
 
-    // Subtle realistic latency updater
     setInterval(() => {
       const lv = el('latencyVal');
       if (lv) {
@@ -1161,15 +1196,29 @@
       }
     }, 4500);
 
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
     function showMsg(text, isErr) {
       const box = el('uploadMsg');
-      box.textContent = text;
       box.className = isErr ? 'upload-msg err' : 'upload-msg';
+      box.innerHTML = '<div>' + escapeHtml(text) + '</div>';
       box.style.display = 'block';
     }
 
-    function escapeHtml(s) {
-      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    function showSyncProgress(percent, title, subtext, isErr) {
+      const pct = Math.max(0, Math.min(100, Math.round(percent)));
+      const box = el('uploadMsg');
+      box.className = isErr ? 'upload-msg err' : 'upload-msg';
+      box.style.display = 'block';
+      box.innerHTML =
+        '<div class="sync-progress-head">' +
+          '<span>' + escapeHtml(title) + '</span>' +
+          '<span class="sync-percent-badge">' + enToBn(pct) + '%</span>' +
+        '</div>' +
+        '<div class="sync-bar-track"><div class="sync-bar-fill" style="width:' + pct + '%"></div></div>' +
+        (subtext ? '<div class="sync-subtext">' + escapeHtml(subtext) + '</div>' : '');
     }
 
     function highlightMatch(text, query) {
@@ -1330,34 +1379,54 @@
       }, 1250);
     }
 
-    async function handleFiles(fileList) {
+    async function handleFiles(fileList, opts = {}) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
-      showMsg('ডেটাবেজ সিঙ্ক করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...', false);
+      const basePct = Number.isFinite(opts.basePct) ? opts.basePct : 0;
+      const spanPct = Number.isFinite(opts.spanPct) ? opts.spanPct : 100;
       let added = 0;
-      for (const f of files) {
+
+      showSyncProgress(basePct, 'ডেটাবেজ সিঙ্ক শুরু হচ্ছে...', 'মোট ' + enToBn(files.length) + ' টি ফাইল প্রস্তুত');
+
+      for (let idx = 0; idx < files.length; idx++) {
+        const f = files[idx];
+        const fileStartPct = basePct + (idx / files.length) * spanPct;
+        const fileEndPct = basePct + ((idx + 1) / files.length) * spanPct;
+        showSyncProgress(
+          fileStartPct,
+          'ফাইল প্রসেস হচ্ছে (' + enToBn(idx + 1) + '/' + enToBn(files.length) + ')',
+          f.name + ' থেকে ভোটার তথ্য পড়া হচ্ছে...'
+        );
         try {
           const res = await parsePdfFile(f);
           if (!res.voters.length) {
-            showMsg('সিঙ্ক ত্রুটি: সরাসরি টেক্সট ডেটা পাওয়া যায়নি।', true);
+            showSyncProgress(fileEndPct, f.name + ' — টেক্সট পাওয়া যায়নি', 'পরবর্তী ফাইলে যাওয়া হচ্ছে...', true);
             continue;
           }
           await saveDoc(res.meta, res.voters);
           docs = [...docs.filter(d => d.docId !== res.meta.docId), res.meta];
           voters = [...voters.filter(v => v.docId !== res.meta.docId), ...res.voters];
           added += res.voters.length;
+          showSyncProgress(
+            fileEndPct,
+            'সিঙ্ক চলছে (' + enToBn(idx + 1) + '/' + enToBn(files.length) + ')',
+            f.name + ' (' + enToBn(res.voters.length) + ' টি রেকর্ড সংরক্ষিত)'
+          );
         } catch (err) {
-          showMsg('সিঙ্ক ত্রুটি: ' + err.message, true);
+          showSyncProgress(fileEndPct, 'সিঙ্ক ত্রুটি: ' + f.name, err.message, true);
         }
       }
       refreshMetaUI();
       if (added > 0) {
         const allTotal = docs.reduce((a, d) => a + (Number(d.total) || Number(d.active) || 0), 0) || voters.length;
-        showMsg('সফলভাবে নতুন ' + enToBn(added) + ' টি রেকর্ড সার্ভারে সিঙ্ক হয়েছে। মোট ' + enToBn(allTotal) + ' টি রেকর্ড প্রস্তুত।', false);
+        showSyncProgress(
+          100,
+          'সিঙ্ক সম্পন্ন হয়েছে',
+          'নতুন ' + enToBn(added) + ' টি রেকর্ড যুক্ত হয়েছে। মোট ' + enToBn(allTotal) + ' টি রেকর্ড প্রস্তুত।'
+        );
       }
     }
 
-    // Hidden trigger: double-click/tap logo or use Admin Panel button
     const logo = el('brandLogo');
     if (logo) {
       logo.ondblclick = () => el('pdfInput').click();
@@ -1463,18 +1532,19 @@
       if (btn) btn.disabled = true;
       el('adminModal').classList.remove('open');
       try {
-        showMsg('Google Drive থেকে PDF তালিকা আনা হচ্ছে...', false);
+        showSyncProgress(12, 'Google Drive-এর সাথে সংযোগ হচ্ছে...', 'সার্ভার থেকে PDF তালিকা আনা হচ্ছে');
         const res = await fetch(DRIVE_SYNC_URL);
         if (!res.ok) throw new Error('Drive API থেকে রেসপন্স আসেনি');
+        showSyncProgress(35, 'PDF ডেটা ডাউনলোড হয়েছে', 'ফাইলগুলো ডিকোড করা হচ্ছে...');
         const data = await res.json();
         const pdfFiles = (data.files || []).map(base64ToPdfFile);
         if (!pdfFiles.length) {
           showMsg('Google Drive ফোল্ডারে কোনো PDF পাওয়া যায়নি।', true);
           return;
         }
-        await handleFiles(pdfFiles);
+        await handleFiles(pdfFiles, { basePct: 35, spanPct: 65 });
       } catch (err) {
-        showMsg('Drive সিঙ্ক ব্যর্থ হয়েছে: ' + err.message, true);
+        showSyncProgress(100, 'Drive সিঙ্ক ব্যর্থ হয়েছে', err.message, true);
       } finally {
         if (btn) btn.disabled = false;
       }
